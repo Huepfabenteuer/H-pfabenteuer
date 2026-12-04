@@ -463,7 +463,7 @@ document.querySelectorAll('[data-track]').forEach(function(el){
     try{ var q=new URLSearchParams(location.search); if(q.get('p')) fd.append('Kontakt-Kennung',q.get('p')); }catch(e){}
     fd.append('Quelle','Partner-Seite');
     fetch(ENDPOINT,{method:'POST',headers:{'Accept':'application/json'},body:fd})
-      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok,data:d}; }); })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return {ok:r.ok, data:d}; }); }).catch(function(){ return {ok:false, data:{}}; }).then(function(x){ if(x.ok) return x; return (window._hbVerwP || Promise.resolve(null)).then(function(v){ return (v && v.ok) ? {ok:true, data:{}} : x; }); })
       .then(function(r){
         if(r.ok){
           say('',true); out.className='msg';
@@ -477,6 +477,12 @@ document.querySelectorAll('[data-track]').forEach(function(el){
       })
       .catch(function(){ say('Verbindung fehlgeschlagen. Ruf bitte an: +43 664 185 26 34',false); btn.disabled=false; btn.textContent='Partner werden'; });
   });
+})();
+</script>
+<script>
+/* Spam-Schutz: unsichtbares Feld (nur Bots füllen es aus) + Ladezeit */
+(function(){ window.hbT0 = Date.now();
+  window.hbHp = function(){ return ''; };
 })();
 </script>
 </body>

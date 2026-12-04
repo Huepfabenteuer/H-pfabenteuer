@@ -1329,6 +1329,10 @@ document.addEventListener('DOMContentLoaded',function(){
           <input type="checkbox" id="fotoFreigabe" name="Fotofreigabe" value="Ja"/>
           <span><b>📸 Ihr dürft Fotos der Fotobox von unserem Fest zeigen</b> (Website, Instagram). Freiwillig, gilt nur für Bilder, auf denen alle Abgebildeten einverstanden sind, und kann jederzeit widerrufen werden.</span>
         </label>
+        <label class="foto-ok">
+          <input type="checkbox" id="werbeOk" name="Stammkunden-Angebot" value="Ja"/>
+          <span><b>🎉 Stammkunden-Angebot fürs nächste Jahr</b>: Ihr dürft mich einmal im Jahr mit einem Angebot (−10 %) per WhatsApp oder E-Mail anschreiben. Freiwillig, jederzeit mit „Stopp“ abbestellbar.</span>
+        </label>
         <div class="summary" id="summary">
           <div class="sum-t">Deine Auswahl</div>
           <div id="sumRows"></div>
@@ -2143,11 +2147,12 @@ document.addEventListener('DOMContentLoaded',function(){
     fd.append('Quelle', 'Fotobox-Landingpage');
     if(window.hbAktion && hbAktion.aktiv() && selectedPrice) fd.append('Aktion', hbAktion.info.name + ': ' + hbAktion.preisText(selectedPrice));
     if(document.getElementById('fotoFreigabe') && document.getElementById('fotoFreigabe').checked) fd.append('Fotos verwenden', 'Ja, Kunde ist einverstanden');
+    if(document.getElementById('werbeOk') && document.getElementById('werbeOk').checked) fd.append('Stammkunden-Angebot', 'Ja, darf nächstes Jahr angeschrieben werden');
     try {
       var _an = window.hbAnreiseWert, _rw = rahmenWert();
       var _posV = [{art:'miete', titel: selectedPrice ? 'Fotobox ' + selectedName : 'Fotobox (Paket noch offen)', text: 'Fotobox mit allem Zubehör, ganzer Abend, Auf- und Abbau inklusive' + (_rw ? ' · Rahmen: ' + _rw : ''), betrag: selectedPrice || null}];
       if(window.hbAktion && selectedPrice){ var _akP = hbAktion.position(selectedPrice); if(_akP) _posV.push(_akP); }
-      _posV.push({art:'lieferung', titel:'Lieferung & Abholung', text:'Glödnitz – ' + ort + (_an ? ' · 4 Fahrten à ' + _an.km + ' km × 0,55 €' : ''), betrag: _an ? _an.anreise : null});
+      _posV.push({art:'lieferung', titel:'Lieferung & Abholung', text:'', betrag: _an ? _an.anreise : null});
       var _verw = {
         typ: 'foto', quelle: 'Fotobox-Landingpage',
         kunde: {vorname: vorname, nachname: nachname, telefon: telefon, email: email},
@@ -2158,14 +2163,15 @@ document.addEventListener('DOMContentLoaded',function(){
         empfohlenVon: (window.hbEmpfehlung && window.hbEmpfehlung()) || '',
         partner: (window.hbPartner && window.hbPartner()) || '',
         fotoFreigabe: !!(document.getElementById('fotoFreigabe') && document.getElementById('fotoFreigabe').checked),
+        werbeOk: !!(document.getElementById('werbeOk') && document.getElementById('werbeOk').checked),
         positionen: _posV
       };
-      fetch('/.netlify/functions/anfrage', {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'neu', daten:_verw})}).catch(function(){});
+      window._hbVerwP = fetch('/.netlify/functions/anfrage', {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'neu', daten:_verw, hp:(window.hbHp ? hbHp() : ''), t0:window.hbT0, ft:window.hbFt || ''})}).then(function(r){ return r.json(); }).catch(function(){ return null; });
     } catch(e){}
 
 
     fetch(ENDPOINT, { method:'POST', headers:{'Accept':'application/json'}, body: fd })
-      .then(function(res){ return res.json().then(function(d){ return {ok:res.ok, data:d}; }); })
+      .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(d){ return {ok:res.ok, data:d}; }); }).catch(function(){ return {ok:false, data:{}}; }).then(function(x){ if(x.ok) return x; return (window._hbVerwP || Promise.resolve(null)).then(function(v){ return (v && v.ok) ? {ok:true, data:{}} : x; }); })
       .then(function(r){
         if(r.ok){
           say('Anfrage ist da. Du hörst gleich von uns.', true);
@@ -2242,6 +2248,14 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="verfuegbar.js?v=202610211800"></script>
 <script>
 if(window.hbFrei) hbFrei.watch({datum:'datumFoto', geraet:function(){return 'fotobox';}, name:function(){return 'die Fotobox';}});
+</script>
+<script>
+/* Spam-Schutz: unsichtbares Feld (nur Bots füllen es aus) + Ladezeit */
+(function(){ window.hbT0 = Date.now();
+  function ticket(){ fetch('/.netlify/functions/anfrage?ticket=1', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ window.hbFt = j.t; }).catch(function(){}); }
+  ticket(); setInterval(ticket, 3 * 3600e3);
+  window.hbHp = function(){ return ''; };
+})();
 </script>
 </body>
 </html>

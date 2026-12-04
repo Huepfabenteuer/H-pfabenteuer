@@ -1346,6 +1346,14 @@ document.addEventListener('DOMContentLoaded', function(){
       <div id="anzahlungHinweis" style="display:none;margin-top:10px;padding:10px 14px;border-radius:3px;background:linear-gradient(135deg,rgba(11,107,111,.12),rgba(11,107,111,.08));border:1.5px solid rgba(11,107,111,.4);font-size:12px;font-weight:700;color:#7a5c00;line-height:1.6;"></div>
     </div>
  
+    <!-- Stammkunden-Angebot (freiwillig) -->
+    <div class="dsgvo-consent reveal">
+      <input type="checkbox" id="werbeOk">
+      <label for="werbeOk">
+        🎉 <b>Stammkunden-Angebot fürs nächste Jahr:</b> Ihr dürft mich einmal im Jahr mit einem Angebot (−10 %) per WhatsApp oder E-Mail anschreiben. Freiwillig, jederzeit mit „Stopp“ abbestellbar.
+      </label>
+    </div>
+
     <!-- DSGVO-Einwilligung -->
     <div class="dsgvo-consent reveal">
       <input type="checkbox" id="dsgvoCheck">
@@ -2387,6 +2395,7 @@ function submitAnfrage(){
   var _pkF = document.querySelector('#anfrage-form input[name="Paket"]');
   if(_pkF && _pkF.value && currentModus !== 'foto') fd.append('Paket', _pkF.value);
   fd.append('Auf- und Abbau', aufbau);
+  if(document.getElementById('werbeOk') && document.getElementById('werbeOk').checked) fd.append('Stammkunden-Angebot', 'Ja, darf nächstes Jahr angeschrieben werden');
   fd.append('Lieferung',      document.getElementById('lieferung-val').value);
   if(window.hbAnreise && window.hbAnreise.text()) fd.append('Anreise (berechnet)', window.hbAnreise.text());
   if(empfAktiv){
@@ -2412,7 +2421,7 @@ function submitAnfrage(){
     var _an = window.hbAnreiseWert;
     var _posV = (window._posBasis || []).slice();
     if(window._liefertWir !== false){
-      _posV.push({art:'lieferung', titel:'Lieferung & Abholung', text: 'Glödnitz – ' + ort + (_an ? ' · 4 Fahrten à ' + _an.km + ' km × 0,55 €' : ''), betrag: _an ? _an.anreise : null});
+      _posV.push({art:'lieferung', titel:'Lieferung & Abholung', text:'', betrag: _an ? _an.anreise : null});
     }
     var _verw = {
       typ: currentModus, quelle: 'Anfrageformular',
@@ -2425,9 +2434,10 @@ function submitAnfrage(){
       empfehlung: {aktiv: !!empfAktiv, code: empfCode || ''},
       empfohlenVon: (window.hbEmpfehlung && window.hbEmpfehlung()) || '',
       partner: (window.hbPartner && window.hbPartner()) || '',
+      werbeOk: !!(document.getElementById('werbeOk') && document.getElementById('werbeOk').checked),
       positionen: _posV
     };
-    fetch('/.netlify/functions/anfrage', {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'neu', daten:_verw})}).catch(function(){});
+    window._hbVerwP = fetch('/.netlify/functions/anfrage', {method:'POST', keepalive:true, headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'neu', daten:_verw, hp:(window.hbHp ? hbHp() : ''), t0:window.hbT0, ft:window.hbFt || ''})}).then(function(r){ return r.json(); }).catch(function(){ return null; });
   } catch(e){}
 
   fetch(FORMCARRY_ENDPOINT, {
@@ -2435,7 +2445,7 @@ function submitAnfrage(){
     headers: { 'Accept': 'application/json' },
     body:    fd
   })
-  .then(function(res){ return res.json().then(function(data){ return { ok: res.ok, data: data }; }); })
+  .then(function(res){ return res.json().catch(function(){ return {}; }).then(function(data){ return {ok:res.ok, data:data}; }); }).catch(function(){ return {ok:false, data:{}}; }).then(function(x){ if(x.ok) return x; return (window._hbVerwP || Promise.resolve(null)).then(function(v){ return (v && v.ok) ? {ok:true, data:{}} : x; }); })
   .then(function(result){
     if(result.ok){
       verbraucheGutschein(vorname + (nachname ? ' ' + nachname : ''), datumLine);
@@ -2764,7 +2774,7 @@ if(window.hbFrei) hbFrei.watch({
   datum:'datumStart', ende:'datumEnde', ausloeser:'.burg-opt, .foto-opt, .modus-btn, .foto-dazu-toggle-btn',
   geraet:function(){
     var g=[];
-    if(typeof currentModus!=='undefined' && currentModus!=='foto' && selectedName) g.push(String(selectedName).toLowerCase());
+    if(typeof currentModus!=='undefined' && currentModus!=='foto' && selectedName) g.push(String(selectedName).toLowerCase().replace('feuerwehrauto','feuerwehrburg'));
     if(typeof selectedFoto!=='undefined' && selectedFoto) g.push('fotobox');
     return g;
   },
@@ -2774,6 +2784,14 @@ if(window.hbFrei) hbFrei.watch({
     return b && f ? b+' oder '+f : (b||f);
   }
 });
+</script>
+<script>
+/* Spam-Schutz: unsichtbares Feld (nur Bots füllen es aus) + Ladezeit */
+(function(){ window.hbT0 = Date.now();
+  function ticket(){ fetch('/.netlify/functions/anfrage?ticket=1', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ window.hbFt = j.t; }).catch(function(){}); }
+  ticket(); setInterval(ticket, 3 * 3600e3);
+  window.hbHp = function(){ return ''; };
+})();
 </script>
 </body>
 </html>
