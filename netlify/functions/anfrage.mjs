@@ -67,7 +67,7 @@ function pdfStand(a) { return JSON.stringify(PDF_FELDER.map(f => a[f] ?? null));
 async function fassungSpeichern(st, a, token) {
   const t = token || zufall(20);
   const { versionen, ...rest } = a;
-  const am = (a.rueckdatiert && !(a.versionen || []).length && a.angenommenAm) ? a.angenommenAm : new Date().toISOString();
+  const am = (altBuchung(a) && !(a.versionen || []).length && a.angenommenAm) ? a.angenommenAm : new Date().toISOString();
   await st.setJSON(VERS + a.id + '/' + t, { ...rest, gesendetAm: am });
   a.pdfToken = t;
   a.versionen = [...(a.versionen || []), { token: t, am }];
@@ -205,6 +205,12 @@ async function zuVieleAnfragen(st, ip) {
 
 function heuteWien() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Vienna' });
+}
+/* Nachgetragene ALTE Buchung (Fest schon vorbei): keine Angebotsnummer, kein PDF.
+   Liegt das Fest noch in der Zukunft, ist es ein normales Angebot, auch wenn
+   „Angefragt am“ zurückdatiert wurde. */
+function altBuchung(a) {
+  return !!(a && a.rueckdatiert) && !(a.datum && a.datum >= heuteWien());
 }
 async function belegtNeuBerechnen(st, liste) {
   const heute = heuteWien();
@@ -492,7 +498,7 @@ export default async (req, context) => {
     const liste = await alleAnfragen(st);
     let n = 0;
     for (const a of liste) {
-      if (!a.rueckdatiert || !a.nr) continue;
+      if (!altBuchung(a) || !a.nr) continue;
       for (const v of (a.versionen || [])) await st.delete(VERS + a.id + '/' + v.token).catch(() => {});
       await st.delete(VERS + a.id + '/' + a.token).catch(() => {});
       delete a.nr; delete a.pdfToken; delete a.versionen; delete a.geaendertNachVersand;
@@ -501,7 +507,7 @@ export default async (req, context) => {
     /* höchste Nummer, die wirklich verschickt wurde (auch von gelöschten Anfragen) */
     const { blobs } = await st.list({ prefix: VERS });
     const vers = await Promise.all(blobs.map(b => st.get(b.key, { type: 'json' }).catch(() => null)));
-    const hoechste = Math.max(FIRMA.startNr - 1, ...liste.filter(a => a.nr && !a.rueckdatiert).map(a => Number(a.nr) || 0), ...vers.filter(v => v && v.nr && !v.rueckdatiert).map(v => Number(v.nr) || 0));
+    const hoechste = Math.max(FIRMA.startNr - 1, ...liste.filter(a => a.nr && !altBuchung(a)).map(a => Number(a.nr) || 0), ...vers.filter(v => v && v.nr && !altBuchung(v)).map(v => Number(v.nr) || 0));
     if (n) await st.setJSON('meta/nr', { letzte: hoechste });
     return json({ ok: true, entfernt: n, naechsteNr: hoechste + 1 });
   }
@@ -560,16 +566,16 @@ export default async (req, context) => {
 
   if (body.action === 'annehmen') {
     /* nachgetragene alte Buchung: bekommt keine Angebotsnummer und kein PDF */
-    if (a.rueckdatiert) {
+    if (altBuchung(a)) {
       a.status = 'fix';
       a.angenommenAm = a.angenommenAm || a.erstellt;
       await st.setJSON(PREFIX + id, a);
       await belegtNeuBerechnen(st);
       return json({ ok: true, anfrage: anreichern(req, a) });
     }
-    if (!a.nr) a.nr = await naechsteNr(st);
+    if (!a.nr) { a.nr = await naechsteNr(st); if (a.rueckdatiert) delete a.angenommenAm; }
     a.status = 'fix';
-    a.angenommenAm = a.angenommenAm || (a.rueckdatiert ? a.erstellt : new Date().toISOString());
+    a.angenommenAm = a.angenommenAm || new Date().toISOString();
     if (!a.pdfToken) await fassungSpeichern(st, a);
     await st.setJSON(PREFIX + id, a);
     await belegtNeuBerechnen(st);
