@@ -455,7 +455,7 @@ function laden(still){
   return api('liste').then(function(d){
     alle = d.anfragen || [];
     $('login').hidden = true; $('app').hidden = false;
-    if(alle.some(function(a){ return altBuchung(a) && a.nr; })){
+    if(alle.some(function(a){ return altBuchung(a) && a.nr && !a.nrManuell; })){
       api('nachgetrageneOhneNr').then(function(r){ if(r.entfernt){ toast('Angebotsnummer bei ' + r.entfernt + ' nachgetragenen Buchungen entfernt'); laden(true).catch(function(){}); } }).catch(function(){});
     }
     zeichneListe();
@@ -1855,6 +1855,7 @@ function neuSheet(){
       '<div class="feld"><label>Handynummer (WhatsApp)</label><input id="nTel" type="tel" inputmode="tel" placeholder="0664 …"/></div>' +
       '<div class="grid2"><div class="feld"><label>Datum</label><input id="nDat" type="date"/></div><div class="feld"><label>Bis (optional)</label><input id="nEnd" type="date"/></div></div>' +
       '<div class="feld"><label>Angefragt am</label><input id="nAm" type="date"/><div class="bew-status" style="font-size:.82rem;margin-top:4px">Wird überall übernommen: Eingang, Angebotsdatum, PDF.</div></div>' +
+      '<div class="feld"><label>Angebots-Nr. (nur falls schon verschickt)</label><input id="nNrAlt" type="number" inputmode="numeric" min="1" placeholder="z. B. 113"/><div class="bew-status" style="font-size:.82rem;margin-top:4px">Leer lassen = bekommt beim Annehmen automatisch die nächste Nummer.</div></div>' +
       '<div class="feld"><label>Straße &amp; Nr.</label><input id="nStr" autocomplete="off"/></div>' +
       '<div class="grid2"><div class="feld"><label>PLZ</label><input id="nPlz" inputmode="numeric"/></div><div class="feld"><label>Ort</label><input id="nOrt" autocomplete="off"/></div></div>' +
       '<div id="nAnr" class="bew-status" style="margin:-4px 0 6px;min-height:2.9em">Adresse eingeben, dann wird die Anreise berechnet.</div>' +
@@ -1958,7 +1959,7 @@ function neuSheet(){
         typ: fotoNur ? 'foto' : 'burg',
         kunde: {vorname: v('nVn'), nachname: v('nNn'), telefon: v('nTel'), email: ''},
         adresse: {strasse: v('nStr'), plz: v('nPlz'), ort: v('nOrt')},
-        datum: v('nDat'), datumEnde: v('nEnd'), erstelltAm: v('nAm') && v('nAm') !== heuteN ? v('nAm') : '',
+        datum: v('nDat'), datumEnde: v('nEnd'), erstelltAm: v('nAm') && v('nAm') !== heuteN ? v('nAm') : '', nrAlt: v('nNrAlt'),
         anreise: anreise ? {km: anreise.km, betrag: anreise.anreise, ort: anreise.ort} : null,
         empfehlung: {aktiv: $('nEmp').checked, code: ''},
         notiz: v('nNotiz'), positionen: pos, werbeOk: $('nWerbe').checked, uebergabe: $('nSelbst').checked ? 'selbst' : 'liefern'

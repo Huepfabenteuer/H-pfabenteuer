@@ -67,7 +67,7 @@ function pdfStand(a) { return JSON.stringify(PDF_FELDER.map(f => a[f] ?? null));
 async function fassungSpeichern(st, a, token) {
   const t = token || zufall(20);
   const { versionen, ...rest } = a;
-  const am = (altBuchung(a) && !(a.versionen || []).length && a.angenommenAm) ? a.angenommenAm : new Date().toISOString();
+  const am = ((altBuchung(a) || (a.nrManuell && a.rueckdatiert)) && !(a.versionen || []).length && a.angenommenAm) ? a.angenommenAm : new Date().toISOString();
   await st.setJSON(VERS + a.id + '/' + t, { ...rest, gesendetAm: am });
   a.pdfToken = t;
   a.versionen = [...(a.versionen || []), { token: t, am }];
@@ -498,7 +498,7 @@ export default async (req, context) => {
     const liste = await alleAnfragen(st);
     let n = 0;
     for (const a of liste) {
-      if (!altBuchung(a) || !a.nr) continue;
+      if (!altBuchung(a) || !a.nr || a.nrManuell) continue;
       for (const v of (a.versionen || [])) await st.delete(VERS + a.id + '/' + v.token).catch(() => {});
       await st.delete(VERS + a.id + '/' + a.token).catch(() => {});
       delete a.nr; delete a.pdfToken; delete a.versionen; delete a.geaendertNachVersand;
@@ -523,6 +523,9 @@ export default async (req, context) => {
       status: 'ausstehend', nr: null, anrede: '', notiz: String((body.daten && body.daten.notiz) || '').slice(0, 2000), anzahlung: null,
       ...daten, manuell: true
     };
+    /* Angebot wurde schon früher mit Nummer verschickt (z. B. Nr. 113) */
+    const nrAlt = parseInt(body.daten && body.daten.nrAlt, 10);
+    if (nrAlt > 0 && nrAlt < 100000) { eintrag.nr = nrAlt; eintrag.nrManuell = true; }
     if (eintrag.empfehlung.aktiv && !eintrag.empfehlung.code) eintrag.empfehlung.code = empfehlungscode(eintrag.kunde.nachname, eintrag.kunde.vorname);
     await st.setJSON(PREFIX + id, eintrag);
     return json({ ok: true, anfrage: anreichern(req, eintrag) });
@@ -575,7 +578,7 @@ export default async (req, context) => {
     }
     if (!a.nr) { a.nr = await naechsteNr(st); if (a.rueckdatiert) delete a.angenommenAm; }
     a.status = 'fix';
-    a.angenommenAm = a.angenommenAm || new Date().toISOString();
+    a.angenommenAm = a.angenommenAm || (a.nrManuell && a.rueckdatiert ? a.erstellt : new Date().toISOString());
     if (!a.pdfToken) await fassungSpeichern(st, a);
     await st.setJSON(PREFIX + id, a);
     await belegtNeuBerechnen(st);
